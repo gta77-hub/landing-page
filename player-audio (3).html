@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Acervo Sonoro — Player de Áudio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #15121c;
+    --bg-2: #1b1725;
+    --surface: #211c2c;
+    --surface-hover: #2a2438;
+    --text: #f3eee7;
+    --text-muted: #9a92a8;
+    --accent: #e7a94c;
+    --accent-2: #c4574a;
+    --ring: rgba(231,169,76,.35);
+    --border: rgba(243,238,231,.08);
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+
+  body{
+    background:
+      radial-gradient(60vw 40vw at 85% -10%, rgba(196,87,74,.18), transparent 60%),
+      radial-gradient(50vw 40vw at -10% 100%, rgba(231,169,76,.12), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* textura sutil de grão, dá clima analógico ao fundo */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    pointer-events:none;
+    opacity:.05;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    mix-blend-mode: overlay;
+  }
+
+  a{ color: inherit; }
+  button{ font-family: inherit; }
+
+  .wrap{
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 56px 24px 80px;
+  }
+
+  header.hero{
+    margin-bottom: 44px;
+  }
+  .eyebrow{
+    display:flex; align-items:center; gap:10px;
+    font-size: 12px;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 600;
+    margin-bottom: 14px;
+  }
+  .eyebrow::before{
+    content:"";
+    width: 22px; height: 1px;
+    background: var(--accent);
+  }
+  h1{
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: clamp(34px, 6vw, 52px);
+    line-height: 1.05;
+    margin: 0 0 12px;
+  }
+  h1 em{
+    font-style: italic;
+    color: var(--accent);
+  }
+  .subtitle{
+    color: var(--text-muted);
+    font-size: 15px;
+    line-height: 1.6;
+    max-width: 46ch;
+  }
+
+  /* ===== Lista de faixas ===== */
+  .playlist{
+    display:flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .track{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 16px;
+    display: grid;
+    grid-template-columns: 72px 1fr auto;
+    align-items: center;
+    gap: 18px;
+    transition: background .25s ease, border-color .25s ease;
+  }
+  .track:hover{ background: var(--surface-hover); }
+  .track.is-playing{
+    border-color: var(--ring);
+    background: var(--surface-hover);
+  }
+
+  /* Capa gerada em disco de vinil — funciona sem nenhuma imagem externa */
+  .cover{
+    position: relative;
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: conic-gradient(from 0deg, var(--disc-a), var(--disc-b), var(--disc-a));
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.08), 0 6px 16px rgba(0,0,0,.35);
+    display:flex; align-items:center; justify-content:center;
+    animation: spin 6s linear infinite;
+    animation-play-state: paused;
+  }
+  .track.is-playing .cover{ animation-play-state: running; }
+  .cover img{
+    width:100%; height:100%; object-fit:cover; border-radius:50%;
+  }
+  .cover::after{
+    content:"";
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: var(--bg);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.12);
+    position:absolute;
+  }
+  .cover-label{
+    position:absolute;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    z-index:1;
+  }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+
+  .info{ min-width:0; }
+  .title{
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .artist{
+    color: var(--text-muted);
+    font-size: 13px;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .controls-row{
+    display:flex;
+    align-items:center;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .play-btn{
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: #1b140a;
+    display:flex; align-items:center; justify-content:center;
+    cursor: pointer;
+    flex-shrink:0;
+    transition: transform .15s ease, background .2s ease;
+  }
+  .play-btn:hover{ transform: scale(1.06); }
+  .play-btn svg{ width: 14px; height:14px; }
+
+  .seek{
+    -webkit-appearance:none;
+    appearance:none;
+    flex:1;
+    height: 4px;
+    border-radius: 3px;
+    background: rgba(243,238,231,.14);
+    outline: none;
+    cursor:pointer;
+  }
+  .seek::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width: 12px; height:12px;
+    border-radius:50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px var(--ring);
+  }
+  .seek::-moz-range-thumb{
+    width: 12px; height:12px; border:none;
+    border-radius:50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px var(--ring);
+  }
+
+  .time{
+    font-size: 11px;
+    color: var(--text-muted);
+    min-width: 74px;
+    text-align:right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* equalizador animado — só se move enquanto a faixa toca */
+  .eq{
+    display:flex;
+    align-items:flex-end;
+    gap: 2px;
+    height: 14px;
+    width: 16px;
+    flex-shrink:0;
+  }
+  .eq span{
+    width: 3px;
+    background: var(--accent);
+    border-radius: 2px;
+    height: 30%;
+    animation: eqbar 900ms ease-in-out infinite;
+    animation-play-state: paused;
+  }
+  .track.is-playing .eq span{ animation-play-state: running; }
+  .eq span:nth-child(1){ animation-delay: -.6s; }
+  .eq span:nth-child(2){ animation-delay: -.2s; }
+  .eq span:nth-child(3){ animation-delay: -.8s; }
+  .eq span:nth-child(4){ animation-delay: -.4s; }
+  @keyframes eqbar{
+    0%, 100%{ height: 25%; }
+    50%{ height: 100%; }
+  }
+
+  .side-actions{
+    display:flex;
+    align-items:center;
+    gap: 10px;
+  }
+
+  .icon-btn{
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    transition: border-color .2s ease, background .2s ease;
+    text-decoration:none;
+  }
+  .icon-btn:hover{ border-color: var(--accent); background: rgba(231,169,76,.08); }
+  .icon-btn svg{ width:16px; height:16px; }
+
+  a:focus-visible, button:focus-visible, input:focus-visible{
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  footer{
+    margin-top: 48px;
+    color: var(--text-muted);
+    font-size: 12px;
+    text-align:center;
+  }
+
+  /* ===== Responsivo — celular ===== */
+  @media (max-width: 620px){
+    .wrap{ padding: 36px 16px 60px; }
+    .track{
+      grid-template-columns: 1fr;
+      text-align:center;
+      justify-items:center;
+    }
+    .info{ width:100%; }
+    .title, .artist{ white-space:normal; }
+    .controls-row{ width:100%; }
+    .side-actions{ margin-top: 10px; }
+    .eq{ display:none; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .cover{ animation: none; }
+    .eq span{ animation: none; height: 40%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header class="hero">
+    <div class="eyebrow">Acervo digital</div>
+    <h1>Suas faixas, <em>prontas</em> pra ouvir.</h1>
+    <p class="subtitle">Ouça direto no navegador ou baixe qualquer faixa para escutar offline. Toque em um disco para começar.</p>
+  </header>
+
+  <main class="playlist" id="playlist"></main>
+
+  <footer>Feito para tocar em qualquer tela — computador ou celular.</footer>
+</div>
+
+<script>
+/* ==========================================================
+   COMO PERSONALIZAR
+   Edite este array com suas próprias faixas.
+   - title  : nome da faixa
+   - artist : nome do artista
+   - src    : caminho/URL do arquivo de áudio (mp3, wav, ogg...)
+   - cover  : (opcional) URL de uma imagem de capa real.
+              Se deixar vazio (""), o site gera um disco de vinil
+              automaticamente nas cores indicadas em discA/discB.
+   - discA / discB : cores do disco gerado (usadas se "cover" vazio)
+   - download : nome do arquivo que será sugerido ao baixar
+   ========================================================== */
+const tracks = [
+  {
+    title: "Jingle da AF",
+    artist: "Ana Fidelis",
+    src: "ANA_FIDELIS_FEDERAL_2.mp3",
+    cover: "",
+    discA: "#d9b34c",
+    discB: "#4a2a1f",
+    download: "jingle-da-af.mp3"
+  }
+];
+
+const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+const ICON_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>';
+
+function formatTime(sec){
+  if(!isFinite(sec)) return "0:00";
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60).toString().padStart(2, "0");
+  return `${m}:${s}`;
+}
+
+const playlistEl = document.getElementById("playlist");
+let currentlyPlaying = null; // referência ao <audio> tocando no momento
+
+tracks.forEach((t, i) => {
+  const card = document.createElement("article");
+  card.className = "track";
+  card.style.setProperty("--disc-a", t.discA || "#e7a94c");
+  card.style.setProperty("--disc-b", t.discB || "#3a2a1a");
+
+  card.innerHTML = `
+    <div class="cover">
+      ${t.cover
+        ? `<img src="${t.cover}" alt="Capa de ${t.title}">`
+        : `<span class="cover-label"></span>`}
+    </div>
+
+    <div class="info">
+      <div class="title">${t.title}</div>
+      <div class="artist">${t.artist}</div>
+      <div class="controls-row">
+        <button class="play-btn" aria-label="Tocar ${t.title}">${ICON_PLAY}</button>
+        <input type="range" class="seek" value="0" min="0" max="100" step="0.1" aria-label="Progresso da faixa">
+        <span class="time">0:00 / 0:00</span>
+      </div>
+    </div>
+
+    <div class="side-actions">
+      <div class="eq"><span></span><span></span><span></span><span></span></div>
+      <a class="icon-btn" href="${t.src}" download="${t.download || ''}" aria-label="Baixar ${t.title}">${ICON_DOWNLOAD}</a>
+    </div>
+  `;
+
+  const audio = new Audio(t.src);
+  audio.preload = "metadata";
+
+  const playBtn = card.querySelector(".play-btn");
+  const seek = card.querySelector(".seek");
+  const time = card.querySelector(".time");
+
+  function setPlayingState(isPlaying){
+    card.classList.toggle("is-playing", isPlaying);
+    playBtn.innerHTML = isPlaying ? ICON_PAUSE : ICON_PLAY;
+    playBtn.setAttribute("aria-label", (isPlaying ? "Pausar " : "Tocar ") + t.title);
+  }
+
+  playBtn.addEventListener("click", () => {
+    if(audio.paused){
+      // pausa qualquer outra faixa que esteja tocando
+      if(currentlyPlaying && currentlyPlaying !== audio){
+        currentlyPlaying.pause();
+      }
+      audio.play();
+      currentlyPlaying = audio;
+    } else {
+      audio.pause();
+    }
+  });
+
+  audio.addEventListener("play", () => setPlayingState(true));
+  audio.addEventListener("pause", () => setPlayingState(false));
+  audio.addEventListener("ended", () => setPlayingState(false));
+
+  audio.addEventListener("loadedmetadata", () => {
+    seek.max = audio.duration;
+    time.textContent = `${formatTime(0)} / ${formatTime(audio.duration)}`;
+  });
+
+  audio.addEventListener("timeupdate", () => {
+    seek.value = audio.currentTime;
+    time.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
+  });
+
+  seek.addEventListener("input", () => {
+    audio.currentTime = seek.value;
+  });
+
+  playlistEl.appendChild(card);
+});
+</script>
+
+</body>
+</html>
